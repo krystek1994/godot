@@ -11,6 +11,7 @@ void initialize_mineral_sromitu_module(ModuleInitializationLevel p_level) {
 	}
 
 	GDREGISTER_CLASS(MyNode);
+	GDREGISTER_CLASS(CustomMesh);
 
 }
 
