@@ -91,7 +91,7 @@ void RenderingShaderContainerMetal::_initialize_toolchain_properties() {
 	//
 	// #define VARNAME VALUE
 	Vector<String> lines = r_pipe.split("\n", false);
-	for (String &line : lines) {
+	for (const String &line : lines) {
 		Vector<String> name_val = line.trim_prefix("#define ").split(" ");
 		if (name_val.size() != 2) {
 			continue;
@@ -851,7 +851,7 @@ RenderingDeviceCommons::ShaderLanguageVersion RenderingShaderContainerFormatMeta
 	return SHADER_LANGUAGE_VULKAN_VERSION_1_1;
 }
 
-RenderingDeviceCommons::ShaderSpirvVersion RenderingShaderContainerFormatMetal::get_shader_spirv_version() const {
+RenderingDeviceCommons::ShaderSpirvVersion RenderingShaderContainerFormatMetal::get_shader_spirv_version(ShaderStage p_stage) const {
 	return SHADER_SPIRV_VERSION_1_6;
 }
 

@@ -263,6 +263,7 @@ public:
 	virtual void cursor_set_shape(DisplayServerEnums::CursorShape p_shape);
 	virtual DisplayServerEnums::CursorShape cursor_get_shape() const;
 	virtual void cursor_set_custom_image(const Ref<Resource> &p_cursor, DisplayServerEnums::CursorShape p_shape = DisplayServerEnums::CURSOR_ARROW, const Vector2 &p_hotspot = Vector2());
+	virtual void cursor_clear_custom_image_cache() {}
 
 	/* KEYBOARD */
 
@@ -296,6 +297,7 @@ public:
 
 	virtual void clipboard_set(const String &p_text);
 	virtual String clipboard_get() const;
+	virtual void clipboard_set_image(const Ref<Image> &p_image);
 	virtual Ref<Image> clipboard_get_image() const;
 	virtual bool clipboard_has() const;
 	virtual bool clipboard_has_image() const;
@@ -355,6 +357,8 @@ public:
 
 	virtual void screen_set_orientation(DisplayServerEnums::ScreenOrientation p_orientation, int p_screen = DisplayServerEnums::SCREEN_OF_MAIN_WINDOW);
 	virtual DisplayServerEnums::ScreenOrientation screen_get_orientation(int p_screen = DisplayServerEnums::SCREEN_OF_MAIN_WINDOW) const;
+	virtual DisplayServerEnums::ScreenHingeStatus screen_get_hinge_state(int p_screen = DisplayServerEnums::SCREEN_OF_MAIN_WINDOW) const { return DisplayServerEnums::SCREEN_HINGE_STATUS_UNKNOWN; }
+	virtual float screen_get_hinge_angle(int p_screen = DisplayServerEnums::SCREEN_OF_MAIN_WINDOW) const { return 0.0; }
 
 	virtual void screen_set_keep_on(bool p_enable); //disable screensaver
 	virtual bool screen_is_kept_on() const;
@@ -652,6 +656,7 @@ VARIANT_ENUM_CAST_EXT(DisplayServerEnums::MouseMode, DisplayServer::MouseMode)
 VARIANT_ENUM_CAST_EXT(DisplayServerEnums::CursorShape, DisplayServer::CursorShape)
 VARIANT_ENUM_CAST_EXT(DisplayServerEnums::VirtualKeyboardType, DisplayServer::VirtualKeyboardType)
 VARIANT_ENUM_CAST_EXT(DisplayServerEnums::ScreenOrientation, DisplayServer::ScreenOrientation)
+VARIANT_ENUM_CAST_EXT(DisplayServerEnums::ScreenHingeStatus, DisplayServer::ScreenHingeStatus)
 VARIANT_ENUM_CAST_EXT(DisplayServerEnums::SensorOrientation, DisplayServer::SensorOrientation)
 VARIANT_ENUM_CAST_EXT(DisplayServerEnums::HandleType, DisplayServer::HandleType)
 VARIANT_ENUM_CAST_EXT(DisplayServerEnums::WindowMode, DisplayServer::WindowMode)

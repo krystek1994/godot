@@ -2316,6 +2316,9 @@ GDScriptParser::ContinueNode *GDScriptParser::parse_continue() {
 GDScriptParser::ForNode *GDScriptParser::parse_for() {
 	ForNode *n_for = alloc_node<ForNode>();
 
+	// Will be overridden with the loop body suite at a later point.
+	make_completion_context(COMPLETION_DECLARATION, n_for);
+
 	if (consume(GDScriptTokenizer::Token::IDENTIFIER, R"(Expected loop variable name after "for".)")) {
 		n_for->variable = parse_identifier();
 	}
@@ -2360,6 +2363,15 @@ GDScriptParser::ForNode *GDScriptParser::parse_for() {
 		suite->add_local(SuiteNode::Local(n_for->variable, current_function));
 	}
 	suite->is_in_loop = true;
+
+#ifdef TOOLS_ENABLED
+	// Temporarily change the `current_suite` context and recreate the completion context, so that lookup on the loop variable uses the loop body suite.
+	SuiteNode *previous_suite = current_suite;
+	current_suite = suite;
+	override_completion_context(n_for, COMPLETION_DECLARATION, n_for);
+	current_suite = previous_suite;
+#endif
+
 	n_for->loop = parse_suite(R"("for" block)", suite);
 	complete_extents(n_for);
 
@@ -5528,50 +5540,6 @@ GDScriptParser::DataType GDScriptParser::DataType::get_typed_container_type() co
 	return type;
 }
 
-bool GDScriptParser::DataType::can_reference(const GDScriptParser::DataType &p_other) const {
-	if (p_other.is_meta_type) {
-		return false;
-	} else if (builtin_type != p_other.builtin_type) {
-		return false;
-	} else if (builtin_type != Variant::OBJECT) {
-		return true;
-	}
-
-	if (native_type == StringName()) {
-		return true;
-	} else if (p_other.native_type == StringName()) {
-		return false;
-	} else if (native_type != p_other.native_type && !ClassDB::is_parent_class(p_other.native_type, native_type)) {
-		return false;
-	}
-
-	Ref<Script> script = script_type;
-	if (kind == GDScriptParser::DataType::CLASS && script.is_null()) {
-		Error err = OK;
-		Ref<GDScript> scr = GDScriptCache::get_shallow_script(script_path, err);
-		ERR_FAIL_COND_V_MSG(err, false, vformat(R"(Error while getting cache for script "%s".)", script_path));
-		script.reference_ptr(scr->find_class(class_type->fqcn));
-	}
-
-	Ref<Script> script_other = p_other.script_type;
-	if (p_other.kind == GDScriptParser::DataType::CLASS && script_other.is_null()) {
-		Error err = OK;
-		Ref<GDScript> scr = GDScriptCache::get_shallow_script(p_other.script_path, err);
-		ERR_FAIL_COND_V_MSG(err, false, vformat(R"(Error while getting cache for script "%s".)", p_other.script_path));
-		script_other.reference_ptr(scr->find_class(p_other.class_type->fqcn));
-	}
-
-	if (script.is_null()) {
-		return true;
-	} else if (script_other.is_null()) {
-		return false;
-	} else if (script != script_other && !script_other->inherits_script(script)) {
-		return false;
-	}
-
-	return true;
-}
-
 void GDScriptParser::complete_extents(Node *p_node) {
 	while (!nodes_in_progress.is_empty() && nodes_in_progress.back()->get() != p_node) {
 		ERR_PRINT("Parser bug: Mismatch in extents tracking stack.");
@@ -6074,12 +6042,9 @@ void GDScriptParser::TreePrinter::print_identifier(const IdentifierNode *p_ident
 	}
 }
 
-void GDScriptParser::TreePrinter::print_if(const IfNode *p_if, bool p_is_elif) {
-	if (p_is_elif) {
-		push_text("Elif ");
-	} else {
-		push_text("If ");
-	}
+void GDScriptParser::TreePrinter::print_if(const IfNode *p_if) {
+	push_text("If ");
+
 	print_expression(p_if->condition);
 	push_line(" :");
 

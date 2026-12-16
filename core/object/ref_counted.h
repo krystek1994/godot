@@ -127,6 +127,7 @@ public:
 	}
 
 	operator Variant() const {
+		static_assert(std::is_base_of_v<RefCounted, T>, "T is not a RefCounted type or is an incomplete type.");
 		return Variant(reference);
 	}
 
@@ -244,5 +245,5 @@ struct is_zero_constructible<Ref<T>> : std::true_type {};
 
 template <typename T>
 Ref<T> ObjectDB::get_ref(ObjectID p_instance_id) {
-	return Ref<T>(get_instance(p_instance_id));
+	return Ref<T>(get_instance<T>(p_instance_id));
 }

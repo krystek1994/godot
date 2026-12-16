@@ -1334,7 +1334,7 @@ void SpriteFramesEditor::_animation_paste() {
 	undo_redo->add_do_method(frames.ptr(), "set_animation_speed", new_name, clipboard_anim->speed);
 	undo_redo->add_do_method(frames.ptr(), "set_animation_loop", new_name, clipboard_anim->loop);
 
-	for (ClipboardSpriteFrames::Frame &frame : clipboard_anim->frames) {
+	for (const ClipboardSpriteFrames::Frame &frame : clipboard_anim->frames) {
 		undo_redo->add_do_method(frames.ptr(), "add_frame", new_name, frame.texture, frame.duration);
 	}
 
@@ -1624,6 +1624,12 @@ void SpriteFramesEditor::_update_anim_loop_button() {
 		return;
 	}
 
+	if (!frames->has_animation(edited_anim)) {
+		anim_loop->set_disabled(true);
+		return;
+	}
+	anim_loop->set_disabled(false);
+
 	SpriteFrames::LoopMode loop = frames->get_animation_loop_mode(edited_anim);
 	anim_loop->set_pressed_no_signal(loop != SpriteFrames::LOOP_NONE);
 
@@ -1637,6 +1643,17 @@ void SpriteFramesEditor::_update_anim_loop_button() {
 		} break;
 	}
 }
+
+void SpriteFramesEditor::_update_anim_speed_spin() {
+	if (!frames->has_animation(edited_anim)) {
+		anim_speed->set_editable(false);
+		return;
+	}
+	anim_speed->set_editable(true);
+
+	anim_speed->set_value_no_signal(frames->get_animation_speed(edited_anim));
+}
+
 void SpriteFramesEditor::_update_library(bool p_skip_selector) {
 	if (!p_skip_selector) {
 		animations_dirty = true;
@@ -1673,6 +1690,8 @@ void SpriteFramesEditor::_update_library_impl() {
 			missing_anim_label->show();
 			anim_frames_vb->hide();
 			updating = false;
+			_update_anim_loop_button();
+			_update_anim_speed_spin();
 			return;
 		}
 		missing_anim_label->hide();
@@ -1790,7 +1809,7 @@ void SpriteFramesEditor::_update_library_impl() {
 		}
 	}
 
-	anim_speed->set_value_no_signal(frames->get_animation_speed(edited_anim));
+	_update_anim_speed_spin();
 	_update_anim_loop_button();
 	updating = false;
 }
@@ -2264,6 +2283,7 @@ SpriteFramesEditor::SpriteFramesEditor() {
 	animations->connect("cell_selected", callable_mp(this, &SpriteFramesEditor::_animation_selected), CONNECT_DEFERRED);
 	animations->connect("item_edited", callable_mp(this, &SpriteFramesEditor::_animation_name_edited));
 	animations->set_theme_type_variation("TreeSecondary");
+	animations->add_theme_constant_override("item_margin", 0);
 	animations->set_allow_reselect(true);
 
 	add_anim->set_shortcut_context(animations);

@@ -367,10 +367,10 @@ void DocumentList::_show_context_menu() {
 	const Ref<Script> script = res;
 	{
 		if (seb) {
-			context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/save"), DocumentEditorContainer::FILE_MENU_SAVE);
+			context_menu->add_icon_shortcut(get_editor_theme_icon(SNAME("Save")), ED_GET_SHORTCUT("script_editor/save"), DocumentEditorContainer::FILE_MENU_SAVE);
 			context_menu->add_separator();
 		}
-		context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/close_file"), DocumentEditorContainer::FILE_MENU_CLOSE);
+		context_menu->add_icon_shortcut(get_editor_theme_icon(SNAME("Close")), ED_GET_SHORTCUT("script_editor/close_file"), DocumentEditorContainer::FILE_MENU_CLOSE);
 		context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/close_other_tabs"), DocumentEditorContainer::FILE_MENU_CLOSE_OTHER_TABS);
 		context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/close_tabs_below"), DocumentEditorContainer::FILE_MENU_CLOSE_TABS_BELOW);
 		context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/close_all"), DocumentEditorContainer::FILE_MENU_CLOSE_ALL);
@@ -381,14 +381,14 @@ void DocumentList::_show_context_menu() {
 
 		if (document_editor_container->is_main_editor && script.is_valid() && script->is_tool()) {
 			context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/reload_script_soft"), DocumentEditorContainer::FILE_MENU_SOFT_RELOAD_TOOL);
-			context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/run_file"), DocumentEditorContainer::FILE_MENU_RUN);
+			context_menu->add_icon_shortcut(get_editor_theme_icon(SNAME("Play")), ED_GET_SHORTCUT("script_editor/run_file"), DocumentEditorContainer::FILE_MENU_RUN);
 			context_menu->add_separator();
 		}
 
 		if (seb) {
 			context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/copy_path"), DocumentEditorContainer::FILE_MENU_COPY_PATH);
 			context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/copy_uid"), DocumentEditorContainer::FILE_MENU_COPY_UID);
-			context_menu->add_shortcut(ED_GET_SHORTCUT("script_editor/show_in_file_system"), DocumentEditorContainer::FILE_MENU_SHOW_IN_FILE_SYSTEM);
+			context_menu->add_icon_shortcut(get_editor_theme_icon(SNAME("ShowInFileSystem")), ED_GET_SHORTCUT("script_editor/show_in_file_system"), DocumentEditorContainer::FILE_MENU_SHOW_IN_FILE_SYSTEM);
 			if (!document_editor_container->is_main_editor) {
 				context_menu->add_shortcut(ED_SHORTCUT("script_editor/open_in_inspector", TTRC("Open File in Inspector")), DocumentEditorContainer::FILE_MENU_INSPECT);
 				context_menu->add_shortcut(ED_SHORTCUT("script_editor/inspect_native_code", TTRC("Inspect Native Shader Code...")), DocumentEditorContainer::FILE_MENU_INSPECT_NATIVE_SHADER_CODE);
@@ -1187,17 +1187,19 @@ void DocumentEditorContainer::_update_recent_scripts() {
 	Array rc = EditorSettings::get_singleton()->get_project_metadata("recent_files", config_section, Array());
 	recent_scripts->clear();
 
-	String path;
-	for (int i = 0; i < rc.size(); i++) {
-		path = rc[i];
-		recent_scripts->add_item(path.replace("res://", ""));
+	if (rc.is_empty()) {
+		recent_scripts->add_item(TTRC("No Recent Documents"), -1);
+		recent_scripts->set_item_disabled(-1, true);
+	} else {
+		for (const String path : rc) {
+			recent_scripts->add_item(path.replace("res://", ""));
+		}
+
+		recent_scripts->add_separator();
+		recent_scripts->add_shortcut(ED_GET_SHORTCUT("script_editor/clear_recent"));
 	}
 
-	recent_scripts->add_separator();
-	recent_scripts->add_shortcut(ED_GET_SHORTCUT("script_editor/clear_recent"));
 	recent_scripts->set_item_auto_translate_mode(-1, AUTO_TRANSLATE_MODE_ALWAYS);
-	recent_scripts->set_item_disabled(-1, rc.is_empty());
-
 	recent_scripts->reset_size();
 }
 
@@ -1319,7 +1321,7 @@ void DocumentEditorContainer::_close_tab(int p_idx, bool p_save) {
 			_update_history_arrows();
 		}
 
-		document_list->update_list();
+		_update_filenames();
 		_save_layout();
 		_update_find_replace_bar();
 	}
@@ -1432,8 +1434,6 @@ void DocumentEditorContainer::_resave_scripts(const String &p_str) {
 			continue; // Internal script, who cares.
 		}
 
-		_auto_format_text(seb);
-
 		Ref<TextFile> text_file = scr;
 		if (text_file.is_valid()) {
 			seb->apply_code();
@@ -1477,7 +1477,7 @@ void DocumentEditorContainer::_scene_saved_callback(const String &p_path) {
 void DocumentEditorContainer::_mark_built_in_scripts_as_saved(const String &p_parent_path) {
 	for (int i = 0; i < tab_container->get_tab_count(); i++) {
 		ScriptEditorBase *seb = Object::cast_to<ScriptEditorBase>(tab_container->get_tab_control(i));
-		if (!seb) {
+		if (!seb || !seb->is_unsaved()) {
 			continue;
 		}
 
@@ -1512,7 +1512,7 @@ void DocumentEditorContainer::trigger_live_script_reload(const String &p_script_
 			reloaded_script = ResourceLoader::load(p_script_path);
 		}
 		if (reloaded_script.is_valid()) {
-			if (!reloaded_script->get_language()->get_editor_language()->validate(reloaded_script->get_source_code(), p_script_path, nullptr, nullptr, nullptr, nullptr)) {
+			if (!reloaded_script->get_language()->get_editor_language()->validate(reloaded_script->get_source_code(), p_script_path, nullptr, nullptr, nullptr)) {
 				// Script has errors, don't live reload.
 				return;
 			}
@@ -2609,6 +2609,7 @@ bool DocumentEditorContainer::edit(const Ref<Resource> &p_resource, int p_line, 
 	if (TextEditorBase *teb = Object::cast_to<TextEditorBase>(seb)) {
 		// Syntax highlighting.
 		bool highlighter_set = false;
+		bool is_shader_editor = Object::cast_to<ShaderTextEditor>(teb) != nullptr;
 		for (int i = 0; i < syntax_highlighters.size(); i++) {
 			Ref<EditorSyntaxHighlighter> highlighter = syntax_highlighters[i]->_create();
 			if (highlighter.is_null()) {
@@ -2630,15 +2631,16 @@ bool DocumentEditorContainer::edit(const Ref<Resource> &p_resource, int p_line, 
 				continue;
 			}
 
-			if (languages.has(p_resource->get_path().get_extension())) {
-				teb->set_syntax_highlighter(highlighter);
-				highlighter_set = true;
+			// Shader resources always default to the shader highlighter, regardless of their path.
+			if (is_shader_editor) {
+				if (languages.has("gdshader")) {
+					teb->set_syntax_highlighter(highlighter);
+					highlighter_set = true;
+				}
 				continue;
 			}
 
-			// For built-in shaders, which do not use file extensions in their path.
-			ShaderTextEditor *ste = Object::cast_to<ShaderTextEditor>(teb);
-			if (ste && languages.has("gdshader")) {
+			if (languages.has(p_resource->get_path().get_extension())) {
 				teb->set_syntax_highlighter(highlighter);
 				highlighter_set = true;
 			}
@@ -2748,7 +2750,7 @@ PackedStringArray DocumentEditorContainer::get_unsaved_files() const {
 
 void DocumentEditorContainer::save_current_script() {
 	ScriptEditorBase *current = _get_current_editor();
-	if (!current || _test_script_times_on_disk()) {
+	if (!current || !current->is_unsaved() || _test_script_times_on_disk()) {
 		return;
 	}
 
@@ -2845,6 +2847,7 @@ void DocumentEditorContainer::apply_scripts() const {
 			continue;
 		}
 
+		_auto_format_text(seb);
 		if (TextEditorBase *teb = Object::cast_to<TextEditorBase>(seb)) {
 			teb->insert_final_newline();
 		}
@@ -2936,7 +2939,7 @@ void DocumentEditorContainer::_reload_scripts(bool p_refresh_only) {
 	disk_changed->hide();
 }
 
-void DocumentEditorContainer::_auto_format_text(ScriptEditorBase *p_seb) {
+void DocumentEditorContainer::_auto_format_text(ScriptEditorBase *p_seb) const {
 	if (TextEditorBase *teb = Object::cast_to<TextEditorBase>(p_seb)) {
 		if (trim_trailing_whitespace_on_save) {
 			teb->trim_trailing_whitespace();
@@ -4765,7 +4768,7 @@ ScriptEditorPlugin::ScriptEditorPlugin() {
 	script_editor = memnew(ScriptEditor);
 	script_editor->set_name(TTRC("Script"));
 	script_editor->set_icon_name("Script");
-	script_editor->set_available_layouts(EditorDock::DOCK_LAYOUT_MAIN_SCREEN | EditorDock::DOCK_LAYOUT_FLOATING);
+	script_editor->set_available_layouts(EditorDock::DOCK_LAYOUT_MAIN_SCREEN | EditorDock::DOCK_LAYOUT_HORIZONTAL | EditorDock::DOCK_LAYOUT_FLOATING);
 	script_editor->set_default_slot(EditorDock::DOCK_SLOT_MAIN_SCREEN);
 	script_editor->set_dock_shortcut(ED_GET_SHORTCUT("editor/editor_script"));
 
